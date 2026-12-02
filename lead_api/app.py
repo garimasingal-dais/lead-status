@@ -12,7 +12,7 @@ import secrets
 from concurrent.futures import ThreadPoolExecutor
 from typing import List, Optional
 
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Body, Depends, FastAPI, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -43,10 +43,6 @@ class ScoreResult(BaseModel):
     person: Optional[dict]
 
 
-class BatchRequest(BaseModel):
-    leads: List[Lead] = Field(..., min_length=1, max_length=MAX_BATCH)
-
-
 class BatchResponse(BaseModel):
     results: List[ScoreResult]
     total_cost_usd: float
@@ -75,18 +71,13 @@ def health():
             "perplexity_key_configured": bool(os.environ.get("PERPLEXITY_API_KEY"))}
 
 
-@app.post("/score", response_model=ScoreResult,
+@app.post("/score", response_model=BatchResponse,
           dependencies=[Depends(require_token), Depends(require_perplexity_key)])
-async def score(lead: Lead):
-    return await run_in_threadpool(_score, lead)
-
-
-@app.post("/score/batch", response_model=BatchResponse,
-          dependencies=[Depends(require_token), Depends(require_perplexity_key)])
-async def score_batch(req: BatchRequest):
+async def score(leads: List[Lead] = Body(..., min_length=1, max_length=MAX_BATCH)):
+    """Score an array of leads (1 to 50). Results keep the input order."""
     def run():
         with ThreadPoolExecutor(max_workers=4) as ex:
-            return list(ex.map(_score, req.leads))
+            return list(ex.map(_score, leads))
 
     results = await run_in_threadpool(run)
     return {"results": results,

@@ -11,15 +11,16 @@ Logic comes from `test4.py` (20/24 correct on the labeled sample).
 
 ## Endpoints
 - `GET /health`
-- `POST /score` - body `{"name","email","website"}`
-- `POST /score/batch` - body `{"leads":[...]}`, max 50
+- `POST /score` - body is a JSON array of leads (1 to 50):
+  `[{"name","email","website"}, ...]`. Returns
+  `{"results":[...], "total_cost_usd":...}` in the same order as the input.
 
 Each lead costs roughly $0.005 in Perplexity usage.
 
 ## Example
     curl -X POST localhost:8000/score -H "X-API-Key: $API_TOKEN" \
       -H "Content-Type: application/json" \
-      -d '{"name":"Harshal","email":"harshal.jain@kapiva.in","website":"kapiva.in"}'
+      -d '[{"name":"Harshal","email":"harshal.jain@kapiva.in","website":"kapiva.in"}]'
 
 ## Tests (offline, no API key needed)
     pytest
